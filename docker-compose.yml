@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: datashare-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: datashare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini}
+      POSTGRES_DB: datashare
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
