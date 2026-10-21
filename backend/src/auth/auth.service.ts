@@ -6,7 +6,7 @@ import {
 
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client.js';
 
 import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/register.dto.js';
