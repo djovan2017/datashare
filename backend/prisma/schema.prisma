@@ -1,11 +1,24 @@
+// =====================================================
+// GÉNÉRATEUR PRISMA CLIENT
+// =====================================================
+
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
 }
+
+// =====================================================
+// BASE DE DONNÉES POSTGRESQL
+// =====================================================
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
+
+// =====================================================
+// MODÈLE USER
+// =====================================================
 
 model User {
   id           String   @id @default(uuid()) @db.Uuid
@@ -16,6 +29,10 @@ model User {
 
   files        File[]
 }
+
+// =====================================================
+// MODÈLE FILE
+// =====================================================
 
 model File {
   id            String   @id @default(uuid()) @db.Uuid
