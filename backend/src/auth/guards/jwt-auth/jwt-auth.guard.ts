@@ -4,22 +4,23 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+
+export type AuthenticatedRequest = Request & {
+  user: {
+    id: string;
+  };
+};
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // Récupérer la requête HTTP.
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
-    // Lire l'en-tête Authorization.
     const authorization = request.headers.authorization;
-
-    // Vérifier que l'en-tête utilise le format Bearer <token>.
     const [type, token] = authorization?.split(' ') ?? [];
 
     if (type !== 'Bearer' || !token) {
@@ -27,13 +28,21 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      // Vérifier la signature et la date d'expiration du JWT.
-      await this.jwtService.verifyAsync(token);
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+      }>(token);
+
+      if (!payload.sub || typeof payload.sub !== 'string') {
+        throw new UnauthorizedException('JWT sans identifiant utilisateur');
+      }
+
+      request.user = {
+        id: payload.sub,
+      };
+
+      return true;
     } catch {
       throw new UnauthorizedException('Token manquant ou invalide');
     }
-
-    // Autoriser la requête si le JWT est valide.
-    return true;
   }
 }

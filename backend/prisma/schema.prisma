@@ -24,6 +24,7 @@ model File {
   mimeType      String
   size          BigInt
   downloadToken String   @unique
+  passwordHash  String?
   expiresAt     DateTime
   createdAt     DateTime @default(now())
 

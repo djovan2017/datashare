@@ -59,3 +59,8 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /generated/prisma
+
+/generated/prisma
+
+# Fichiers envoyés par les utilisateurs
+/uploads/
