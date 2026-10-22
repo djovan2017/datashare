@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom'
 
 import Login from './pages/Login'
+import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Download from './pages/Download'
 
@@ -42,10 +43,16 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Page principale */}
+        {/* Page principale — connexion et dashboard */}
         <Route
           path="/"
           element={<HomePage />}
+        />
+
+        {/* US03 — Inscription utilisateur */}
+        <Route
+          path="/register"
+          element={<Register />}
         />
 
         {/* US02 — Page publique de téléchargement */}
