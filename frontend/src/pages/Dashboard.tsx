@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import './Dashboard.css'
 
 type DashboardProps = {
@@ -15,13 +15,140 @@ type UploadResult = {
   downloadPath: string
 }
 
+type HistoryFile = {
+  id: string
+  originalName: string
+  size: string
+  mimeType: string
+  createdAt: string
+  expiresAt: string
+  protected: boolean
+  expired: boolean
+  status: 'active' | 'expired'
+  downloadToken: string | null
+  downloadPath: string | null
+}
+
+function formatFileSize(size: string): string {
+  const bytes = Number(size)
+
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return 'Taille inconnue'
+  }
+
+  if (bytes < 1024) {
+    return `${bytes} octets`
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} Ko`
+  }
+
+  if (bytes < 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`
+  }
+
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} Go`
+}
+
+function formatDate(date: string): string {
+  return new Date(date).toLocaleString('fr-FR')
+}
+
 function Dashboard({ accessToken, onLogout }: DashboardProps) {
+  // =====================================================
+  // US01 — ÉTAT DU TÉLÉVERSEMENT
+  // =====================================================
+
   const [file, setFile] = useState<File | null>(null)
   const [expirationDays, setExpirationDays] = useState(7)
   const [password, setPassword] = useState('')
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<UploadResult | null>(null)
+
+  // =====================================================
+  // US05 — ÉTAT DE L'HISTORIQUE
+  // =====================================================
+
+  const [history, setHistory] = useState<HistoryFile[]>([])
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true)
+  const [historyError, setHistoryError] = useState('')
+
+  // =====================================================
+  // US05 — CHARGER L'HISTORIQUE DE L'UTILISATEUR
+  // =====================================================
+
+  const loadHistory = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoadingHistory(true)
+      setHistoryError('')
+
+      try {
+        const response = await fetch('http://localhost:3000/files/me', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          signal,
+        })
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error(
+              'Votre session est invalide ou expirée. Veuillez vous reconnecter.',
+            )
+          }
+
+          throw new Error(
+            "Impossible de récupérer l'historique des fichiers.",
+          )
+        }
+
+        const data: unknown = await response.json()
+
+        if (!Array.isArray(data)) {
+          throw new Error(
+            "Le format de l'historique est invalide.",
+          )
+        }
+
+        if (!signal?.aborted) {
+          setHistory(data as HistoryFile[])
+        }
+      } catch (caughtError) {
+        if (signal?.aborted) {
+          return
+        }
+
+        setHistoryError(
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Une erreur inattendue s'est produite.",
+        )
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoadingHistory(false)
+        }
+      }
+    },
+    [accessToken],
+  )
+
+  // Charger l'historique dès l'ouverture du Dashboard.
+  useEffect(() => {
+    const controller = new AbortController()
+
+    void loadHistory(controller.signal)
+
+    return () => {
+      controller.abort()
+    }
+  }, [loadHistory])
+
+  // =====================================================
+  // US01 — TÉLÉVERSER UN FICHIER
+  // =====================================================
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -85,7 +212,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
       setFile(null)
       setPassword('')
 
-      // Réinitialiser également le champ de sélection de fichier.
+      // Réinitialiser le champ de sélection.
       const fileInput = document.getElementById(
         'upload-file',
       ) as HTMLInputElement | null
@@ -93,6 +220,9 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
       if (fileInput) {
         fileInput.value = ''
       }
+
+      // US05 : actualiser l'historique après l'envoi.
+      await loadHistory()
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -126,6 +256,10 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
       </header>
 
       <div className="dashboard-content">
+        {/* =================================================
+            US01 — FORMULAIRE DE TÉLÉVERSEMENT
+           ================================================= */}
+
         <section className="dashboard-card">
           <h2>📤 Envoyer un fichier</h2>
 
@@ -207,7 +341,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
 
               <p>
                 <strong>Expiration :</strong>{' '}
-                {new Date(result.expiresAt).toLocaleString('fr-FR')}
+                {formatDate(result.expiresAt)}
               </p>
 
               <label htmlFor="share-link">
@@ -241,16 +375,118 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
           )}
         </section>
 
+        {/* =================================================
+            US05 — HISTORIQUE DES FICHIERS
+           ================================================= */}
+
         <section className="dashboard-card">
           <h2>📁 Mes fichiers</h2>
 
           <p>
-            Retrouvez ici votre historique de fichiers partagés.
+            Retrouvez ici votre historique de fichiers partagés,
+            y compris les fichiers expirés.
           </p>
 
-          <p>
-            Cette fonctionnalité sera connectée à l'API lors de US05.
-          </p>
+          <button
+            type="button"
+            className="copy-button"
+            onClick={() => {
+              void loadHistory()
+            }}
+            disabled={isLoadingHistory}
+          >
+            {isLoadingHistory
+              ? 'Chargement...'
+              : 'Actualiser'}
+          </button>
+
+          {isLoadingHistory && (
+            <p role="status">
+              Chargement de votre historique...
+            </p>
+          )}
+
+          {historyError && (
+            <p className="upload-error" role="alert">
+              {historyError}
+            </p>
+          )}
+
+          {!isLoadingHistory &&
+            !historyError &&
+            history.length === 0 && (
+              <p>
+                Vous n'avez pas encore partagé de fichier.
+              </p>
+            )}
+
+          {!isLoadingHistory &&
+            !historyError &&
+            history.length > 0 && (
+              <div className="file-history">
+                {history.map((historyFile) => {
+                  // Vérifier également l'expiration côté interface.
+                  const isExpired =
+                    historyFile.expired ||
+                    new Date(historyFile.expiresAt) <= new Date()
+
+                  const historyShareLink =
+                    !isExpired && historyFile.downloadToken
+                      ? `http://localhost:5173/download/${historyFile.downloadToken}`
+                      : null
+
+                  return (
+                    <article
+                      key={historyFile.id}
+                      className="file-history-item"
+                    >
+                      <h3>{historyFile.originalName}</h3>
+
+                      <p>
+                        <strong>Taille :</strong>{' '}
+                        {formatFileSize(historyFile.size)}
+                      </p>
+
+                      <p>
+                        <strong>Envoyé le :</strong>{' '}
+                        {formatDate(historyFile.createdAt)}
+                      </p>
+
+                      <p>
+                        <strong>Expire le :</strong>{' '}
+                        {formatDate(historyFile.expiresAt)}
+                      </p>
+
+                      <p>
+                        <strong>Protection :</strong>{' '}
+                        {historyFile.protected
+                          ? 'Mot de passe'
+                          : 'Aucune'}
+                      </p>
+
+                      <p>
+                        <strong>Statut :</strong>{' '}
+                        {isExpired
+                          ? '🔴 Expiré'
+                          : '🟢 Disponible'}
+                      </p>
+
+                      {historyShareLink && (
+                        <p>
+                          <a
+                            href={historyShareLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Ouvrir le lien de partage
+                          </a>
+                        </p>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            )}
         </section>
       </div>
     </main>
