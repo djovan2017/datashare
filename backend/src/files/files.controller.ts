@@ -54,6 +54,24 @@ export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
   // =====================================================
+  // US05 — CONSULTER L'HISTORIQUE DE MES FICHIERS
+  // Contribution initiale proposée par l'IA
+  // =====================================================
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async getMyFiles(
+    @Req() request: AuthenticatedRequest,
+  ) {
+    // L'identifiant utilisateur provient du JWT validé.
+    // Il n'est jamais fourni directement par le frontend.
+    const userId = request.user.id;
+
+    // Récupérer uniquement les fichiers de cet utilisateur.
+    return this.filesService.findMyFiles(userId);
+  }
+
+  // =====================================================
   // US02 — CONSULTER LES INFORMATIONS D'UN FICHIER
   // =====================================================
 

@@ -41,7 +41,7 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
       recursive: true,
     });
 
-    // Supprimer les fichiers déjà expirés.
+    // Nettoyer les fichiers physiques déjà expirés.
     await this.deleteExpiredFiles();
 
     // Relancer le nettoyage toutes les 24 heures.
@@ -162,6 +162,66 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // =====================================================
+  // US05 — CONSULTER L'HISTORIQUE DE MES FICHIERS
+  // =====================================================
+
+  async findMyFiles(userId: string) {
+    // Conserver les fichiers actifs ET expirés dans l'historique.
+    const files = await this.prisma.file.findMany({
+      where: {
+        userId,
+      },
+
+      // Afficher les fichiers les plus récents en premier.
+      orderBy: {
+        createdAt: 'desc',
+      },
+
+      // Sélectionner uniquement les données nécessaires.
+      select: {
+        id: true,
+        originalName: true,
+        size: true,
+        mimeType: true,
+        createdAt: true,
+        expiresAt: true,
+        passwordHash: true,
+        downloadToken: true,
+      },
+    });
+
+    // Utiliser une référence temporelle commune.
+    const now = new Date();
+
+    // Préparer les données pour le frontend.
+    return files.map((file) => {
+      const expired = file.expiresAt <= now;
+
+      return {
+        id: file.id,
+        originalName: file.originalName,
+        size: file.size.toString(),
+        mimeType: file.mimeType,
+        createdAt: file.createdAt,
+        expiresAt: file.expiresAt,
+
+        // Ne jamais exposer le hash du mot de passe.
+        protected: Boolean(file.passwordHash),
+
+        // Statut du fichier.
+        expired,
+        status: expired ? 'expired' : 'active',
+
+        // Un fichier expiré ne doit plus être partagé.
+        downloadToken: expired ? null : file.downloadToken,
+        downloadPath: expired
+          ? null
+          : `/files/${file.downloadToken}`,
+      };
+    });
+  }
+
+  // =====================================================
   // US02 — RECHERCHER UN FICHIER PAR TOKEN
   // =====================================================
 
@@ -222,34 +282,55 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // =====================================================
-  // NETTOYAGE DES FICHIERS EXPIRÉS
+  // US05 — NETTOYAGE DES FICHIERS EXPIRÉS
   // =====================================================
 
   async deleteExpiredFiles() {
-    // Rechercher tous les fichiers expirés.
+    // Rechercher uniquement les fichiers expirés
+    // dont le contenu physique n'a pas encore été nettoyé.
     const expiredFiles = await this.prisma.file.findMany({
       where: {
         expiresAt: {
           lte: new Date(),
         },
+
+        // Ignorer les fichiers déjà nettoyés.
+        storageDeletedAt: null,
+      },
+
+      // Sélectionner uniquement les champs nécessaires.
+      select: {
+        id: true,
+        storageName: true,
       },
     });
 
-    // Supprimer chaque fichier expiré.
     for (const file of expiredFiles) {
       try {
-        // Supprimer le fichier du disque.
+        // Supprimer le fichier physique.
+        // L'erreur ENOENT est ignorée si le fichier est déjà absent.
         await this.removeStoredFile(file.storageName);
 
-        // Supprimer les métadonnées de PostgreSQL.
-        await this.prisma.file.delete({
+        // Enregistrer la date de suppression physique.
+        await this.prisma.file.update({
           where: {
             id: file.id,
           },
+          data: {
+            storageDeletedAt: new Date(),
+          },
         });
+
+        // Les métadonnées restent en base pour US05.
+        this.logger.debug(
+          `Fichier expiré nettoyé : ${file.id}`,
+        );
       } catch (error) {
+        // Si la suppression ou la mise à jour échoue,
+        // storageDeletedAt reste à null.
+        // Le prochain nettoyage pourra réessayer.
         this.logger.error(
-          `Impossible de supprimer le fichier expiré ${file.id}`,
+          `Impossible de nettoyer le fichier expiré ${file.id}`,
           error,
         );
       }

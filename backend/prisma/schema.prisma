@@ -43,6 +43,7 @@ model File {
   downloadToken String   @unique
   passwordHash  String?
   expiresAt     DateTime
+  storageDeletedAt DateTime?
   createdAt     DateTime @default(now())
 
   userId        String   @db.Uuid
