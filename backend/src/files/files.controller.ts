@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   HttpCode,
@@ -69,6 +70,24 @@ export class FilesController {
 
     // Récupérer uniquement les fichiers de cet utilisateur.
     return this.filesService.findMyFiles(userId);
+  }
+
+  // =====================================================
+  // US06 — SUPPRIMER UN DE MES FICHIERS
+  // =====================================================
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  async deleteMyFile(
+    @Param('id') fileId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    // L'identifiant utilisateur provient du JWT validé.
+    const userId = request.user.id;
+
+    // Le service vérifie que le fichier appartient
+    // à cet utilisateur avant toute suppression.
+    return this.filesService.deleteMyFile(fileId, userId);
   }
 
   // =====================================================

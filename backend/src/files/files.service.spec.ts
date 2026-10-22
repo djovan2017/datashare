@@ -1,3 +1,7 @@
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -13,6 +17,7 @@ describe('FilesService', () => {
       create: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
@@ -68,7 +73,6 @@ describe('FilesService', () => {
 
     await service.deleteExpiredFiles();
 
-    // Rechercher uniquement les fichiers expirés non nettoyés.
     expect(mockPrismaService.file.findMany).toHaveBeenCalledWith({
       where: {
         expiresAt: {
@@ -82,12 +86,10 @@ describe('FilesService', () => {
       },
     });
 
-    // Le fichier physique doit être supprimé.
     expect(removeStoredFileSpy).toHaveBeenCalledWith(
       'expired-storage-file',
     );
 
-    // Enregistrer la date de suppression physique.
     expect(mockPrismaService.file.update).toHaveBeenCalledWith({
       where: {
         id: 'expired-file-123',
@@ -115,11 +117,7 @@ describe('FilesService', () => {
     await service.deleteExpiredFiles();
 
     expect(removeStoredFileSpy).not.toHaveBeenCalled();
-
-    // Aucune date de nettoyage ne doit être enregistrée.
     expect(mockPrismaService.file.update).not.toHaveBeenCalled();
-
-    // Aucun enregistrement ne doit être supprimé.
     expect(mockPrismaService.file.delete).not.toHaveBeenCalled();
   });
 
@@ -137,12 +135,10 @@ describe('FilesService', () => {
       expiredFile,
     ]);
 
-    // Simuler une erreur lors de la suppression physique.
     const removeStoredFileSpy = vi
       .spyOn(service, 'removeStoredFile')
       .mockRejectedValue(new Error('Permission denied'));
 
-    // Le service intercepte l'erreur et la journalise.
     await expect(
       service.deleteExpiredFiles(),
     ).resolves.toBeUndefined();
@@ -151,10 +147,7 @@ describe('FilesService', () => {
       'storage-file-error',
     );
 
-    // Le fichier ne doit PAS être marqué comme nettoyé.
     expect(mockPrismaService.file.update).not.toHaveBeenCalled();
-
-    // Les métadonnées doivent rester en base.
     expect(mockPrismaService.file.delete).not.toHaveBeenCalled();
   });
 
@@ -284,8 +277,6 @@ describe('FilesService', () => {
     const result = await service.findMyFiles('user-123');
 
     expect(result[0].protected).toBe(true);
-
-    // Les informations sensibles ne doivent pas être retournées.
     expect(result[0]).not.toHaveProperty('passwordHash');
     expect(result[0]).not.toHaveProperty('storageName');
 
@@ -314,5 +305,182 @@ describe('FilesService', () => {
         },
       }),
     );
+  });
+
+  // =====================================================
+  // US06 — TEST 10 : SUPPRESSION AUTORISÉE
+  // =====================================================
+
+  it('should delete an owned file from storage and database', async () => {
+    const ownedFile = {
+      id: 'file-123',
+      storageName: 'stored-file-123',
+      storageDeletedAt: null,
+    };
+
+    mockPrismaService.file.findFirst.mockResolvedValue(ownedFile);
+    mockPrismaService.file.delete.mockResolvedValue(ownedFile);
+
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    const result = await service.deleteMyFile('file-123', 'user-A');
+
+    expect(mockPrismaService.file.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'file-123',
+        userId: 'user-A',
+      },
+      select: {
+        id: true,
+        storageName: true,
+        storageDeletedAt: true,
+      },
+    });
+
+    expect(removeStoredFileSpy).toHaveBeenCalledWith(
+      'stored-file-123',
+    );
+
+    expect(mockPrismaService.file.delete).toHaveBeenCalledWith({
+      where: {
+        id: 'file-123',
+        userId: 'user-A',
+      },
+    });
+
+    expect(result).toEqual({
+      message: 'Fichier supprimé avec succès',
+    });
+  });
+
+  // =====================================================
+  // US06 — TEST 11 : FICHIER D'UN AUTRE UTILISATEUR
+  // =====================================================
+
+  it('should refuse to delete a file owned by another user', async () => {
+    // La recherche par id + userId ne retourne rien.
+    mockPrismaService.file.findFirst.mockResolvedValue(null);
+
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    await expect(
+      service.deleteMyFile('file-owned-by-B', 'user-A'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockPrismaService.file.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'file-owned-by-B',
+        userId: 'user-A',
+      },
+      select: {
+        id: true,
+        storageName: true,
+        storageDeletedAt: true,
+      },
+    });
+
+    expect(removeStoredFileSpy).not.toHaveBeenCalled();
+    expect(mockPrismaService.file.delete).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // US06 — TEST 12 : FICHIER INEXISTANT
+  // =====================================================
+
+  it('should return 404 when file does not exist', async () => {
+    mockPrismaService.file.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.deleteMyFile('unknown-file', 'user-A'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockPrismaService.file.delete).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // US06 — TEST 13 : FICHIER PHYSIQUE DÉJÀ NETTOYÉ
+  // =====================================================
+
+  it('should delete metadata when storage was already cleaned', async () => {
+    const expiredFile = {
+      id: 'expired-file',
+      storageName: 'expired-storage',
+      storageDeletedAt: new Date('2026-10-20T10:00:00.000Z'),
+    };
+
+    mockPrismaService.file.findFirst.mockResolvedValue(expiredFile);
+    mockPrismaService.file.delete.mockResolvedValue(expiredFile);
+
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    const result = await service.deleteMyFile(
+      'expired-file',
+      'user-A',
+    );
+
+    expect(removeStoredFileSpy).not.toHaveBeenCalled();
+
+    expect(mockPrismaService.file.delete).toHaveBeenCalledWith({
+      where: {
+        id: 'expired-file',
+        userId: 'user-A',
+      },
+    });
+
+    expect(result.message).toBe('Fichier supprimé avec succès');
+  });
+
+  // =====================================================
+  // US06 — TEST 14 : ÉCHEC DE SUPPRESSION PHYSIQUE
+  // =====================================================
+
+  it('should keep metadata when physical deletion fails', async () => {
+    const ownedFile = {
+      id: 'file-error',
+      storageName: 'stored-file-error',
+      storageDeletedAt: null,
+    };
+
+    mockPrismaService.file.findFirst.mockResolvedValue(ownedFile);
+
+    vi.spyOn(service, 'removeStoredFile').mockRejectedValue(
+      new Error('Permission denied'),
+    );
+
+    await expect(
+      service.deleteMyFile('file-error', 'user-A'),
+    ).rejects.toThrow(InternalServerErrorException);
+
+    expect(mockPrismaService.file.delete).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // US06 — TEST 15 : ÉCHEC DE SUPPRESSION EN BASE
+  // =====================================================
+
+  it('should report an error when database deletion fails', async () => {
+    const ownedFile = {
+      id: 'file-db-error',
+      storageName: 'stored-file-db-error',
+      storageDeletedAt: null,
+    };
+
+    mockPrismaService.file.findFirst.mockResolvedValue(ownedFile);
+
+    vi.spyOn(service, 'removeStoredFile').mockResolvedValue(undefined);
+
+    mockPrismaService.file.delete.mockRejectedValue(
+      new Error('Database unavailable'),
+    );
+
+    await expect(
+      service.deleteMyFile('file-db-error', 'user-A'),
+    ).rejects.toThrow(InternalServerErrorException);
   });
 });

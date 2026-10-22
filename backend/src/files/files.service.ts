@@ -282,6 +282,73 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // =====================================================
+  // US06 — SUPPRIMER UN DE MES FICHIERS
+  // =====================================================
+
+  async deleteMyFile(fileId: string, userId: string) {
+    // 1. Rechercher uniquement un fichier appartenant
+    // à l'utilisateur connecté.
+    const file = await this.prisma.file.findFirst({
+      where: {
+        id: fileId,
+        userId,
+      },
+      select: {
+        id: true,
+        storageName: true,
+        storageDeletedAt: true,
+      },
+    });
+
+    // 2. Ne pas révéler si un fichier appartient
+    // à un autre utilisateur.
+    if (!file) {
+      throw new NotFoundException('Fichier introuvable');
+    }
+
+    // 3. Supprimer le contenu physique s'il est encore présent.
+    // removeStoredFile ignore déjà l'erreur ENOENT.
+    if (!file.storageDeletedAt) {
+      try {
+        await this.removeStoredFile(file.storageName);
+      } catch (error) {
+        this.logger.error(
+          `Impossible de supprimer le fichier ${file.id}`,
+          error,
+        );
+
+        throw new InternalServerErrorException(
+          'Impossible de supprimer le fichier',
+        );
+      }
+    }
+
+    // 4. Supprimer les métadonnées dans PostgreSQL.
+    try {
+      await this.prisma.file.delete({
+        where: {
+          id: file.id,
+          userId,
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Impossible de supprimer les métadonnées du fichier ${file.id}`,
+        error,
+      );
+
+      throw new InternalServerErrorException(
+        'Impossible de finaliser la suppression du fichier',
+      );
+    }
+
+    // 5. Confirmer la suppression.
+    return {
+      message: 'Fichier supprimé avec succès',
+    };
+  }
+
+  // =====================================================
   // US05 — NETTOYAGE DES FICHIERS EXPIRÉS
   // =====================================================
 

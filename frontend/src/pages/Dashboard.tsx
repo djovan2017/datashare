@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import './Dashboard.css'
 
+// =====================================================
+// TYPES
+// =====================================================
+
 type DashboardProps = {
   accessToken: string
   onLogout: () => void
@@ -29,6 +33,10 @@ type HistoryFile = {
   downloadPath: string | null
 }
 
+// =====================================================
+// FONCTIONS UTILITAIRES
+// =====================================================
+
 function formatFileSize(size: string): string {
   const bytes = Number(size)
 
@@ -55,6 +63,10 @@ function formatDate(date: string): string {
   return new Date(date).toLocaleString('fr-FR')
 }
 
+// =====================================================
+// COMPOSANT DASHBOARD
+// =====================================================
+
 function Dashboard({ accessToken, onLogout }: DashboardProps) {
   // =====================================================
   // US01 — ÉTAT DU TÉLÉVERSEMENT
@@ -76,7 +88,15 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
   const [historyError, setHistoryError] = useState('')
 
   // =====================================================
-  // US05 — CHARGER L'HISTORIQUE DE L'UTILISATEUR
+  // US06 — ÉTAT DE LA SUPPRESSION
+  // =====================================================
+
+  const [deletingFileId, setDeletingFileId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteSuccess, setDeleteSuccess] = useState('')
+
+  // =====================================================
+  // US05 — CHARGER L'HISTORIQUE
   // =====================================================
 
   const loadHistory = useCallback(
@@ -135,7 +155,10 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
     [accessToken],
   )
 
-  // Charger l'historique dès l'ouverture du Dashboard.
+  // =====================================================
+  // US05 — CHARGEMENT INITIAL
+  // =====================================================
+
   useEffect(() => {
     const controller = new AbortController()
 
@@ -172,6 +195,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
     }
 
     const formData = new FormData()
+
     formData.append('file', file)
     formData.append('expirationDays', String(expirationDays))
 
@@ -221,25 +245,138 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
         fileInput.value = ''
       }
 
-      // US05 : actualiser l'historique après l'envoi.
+      // Actualiser l'historique après le téléversement.
       await loadHistory()
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
           ? caughtError.message
-          : "Une erreur inattendue s'est produite",
+          : "Une erreur inattendue s'est produite.",
       )
     } finally {
       setIsUploading(false)
     }
   }
 
+  // =====================================================
+  // US06 — SUPPRIMER UN FICHIER
+  // =====================================================
+
+  async function handleDeleteFile(historyFile: HistoryFile) {
+    // Empêcher une seconde suppression simultanée.
+    if (deletingFileId !== null) {
+      return
+    }
+
+    // Demander confirmation à l'utilisateur.
+    const confirmed = window.confirm(
+      `Voulez-vous vraiment supprimer définitivement le fichier « ${historyFile.originalName} » ?\n\nCette action est irréversible.`,
+    )
+
+    // Si l'utilisateur annule, aucune requête n'est envoyée.
+    if (!confirmed) {
+      return
+    }
+
+    setDeletingFileId(historyFile.id)
+    setDeleteError('')
+    setDeleteSuccess('')
+
+    try {
+      // Appeler la route protégée du backend NestJS.
+      const response = await fetch(
+        `http://localhost:3000/files/${encodeURIComponent(historyFile.id)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      )
+
+      // Gestion des erreurs HTTP.
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error(
+            'Votre session est invalide ou expirée. Veuillez vous reconnecter.',
+          )
+        }
+
+        if (response.status === 404) {
+          throw new Error(
+            'Ce fichier est introuvable ou ne vous appartient pas.',
+          )
+        }
+
+        throw new Error(
+          'Impossible de supprimer ce fichier. Veuillez réessayer.',
+        )
+      }
+
+      // Retirer le fichier supprimé de l'historique React.
+      setHistory((currentHistory) =>
+        currentHistory.filter(
+          (item) => item.id !== historyFile.id,
+        ),
+      )
+
+      // Supprimer également son lien de partage éventuel.
+      setResult((currentResult) =>
+        currentResult?.id === historyFile.id
+          ? null
+          : currentResult,
+      )
+
+      // Afficher un message de confirmation.
+      setDeleteSuccess(
+        `Le fichier « ${historyFile.originalName} » a été supprimé avec succès.`,
+      )
+    } catch (caughtError) {
+      setDeleteError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Une erreur inattendue s'est produite.",
+      )
+    } finally {
+      setDeletingFileId(null)
+    }
+  }
+
+  // =====================================================
+  // US05 — ACTUALISER MANUELLEMENT L'HISTORIQUE
+  // US06 — EFFACER LES ANCIENS MESSAGES
+  // =====================================================
+
+  function handleRefreshHistory() {
+    // CORRECTION US06 :
+    // Effacer le message vert après une suppression.
+    setDeleteSuccess('')
+
+    // Effacer également les anciennes erreurs.
+    setDeleteError('')
+
+    // Recharger la liste depuis le backend.
+    void loadHistory()
+  }
+
+  // =====================================================
+  // US01 — CONSTRUIRE LE LIEN DE PARTAGE
+  // =====================================================
+
   const shareLink = result
     ? `http://localhost:5173/download/${result.downloadToken}`
     : ''
 
+  // =====================================================
+  // AFFICHAGE DU DASHBOARD
+  // =====================================================
+
   return (
     <main className="dashboard">
+      {/* =================================================
+          EN-TÊTE
+         ================================================= */}
+
       <header className="dashboard-header">
         <div>
           <h1>Bienvenue sur DataShare</h1>
@@ -267,7 +404,10 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
             Déposez un fichier et générez un lien de partage sécurisé.
           </p>
 
-          <form className="upload-form" onSubmit={handleUpload}>
+          <form
+            className="upload-form"
+            onSubmit={handleUpload}
+          >
             <label htmlFor="upload-file">
               Fichier (maximum 1 Go)
             </label>
@@ -294,7 +434,10 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
               }
             >
               {[1, 2, 3, 4, 5, 6, 7].map((days) => (
-                <option key={days} value={days}>
+                <option
+                  key={days}
+                  value={days}
+                >
                   {days} jour{days > 1 ? 's' : ''}
                 </option>
               ))}
@@ -309,7 +452,9 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
               type="password"
               minLength={6}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) =>
+                setPassword(event.target.value)
+              }
               placeholder="6 caractères minimum"
               autoComplete="new-password"
             />
@@ -325,18 +470,24 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
             </button>
           </form>
 
+          {/* Message d'erreur du téléversement */}
           {error && (
-            <p className="upload-error" role="alert">
+            <p
+              className="upload-error"
+              role="alert"
+            >
               {error}
             </p>
           )}
 
+          {/* Résultat du téléversement */}
           {result && (
             <div className="upload-success">
               <h3>Fichier envoyé avec succès !</h3>
 
               <p>
-                <strong>Nom :</strong> {result.originalName}
+                <strong>Nom :</strong>{' '}
+                {result.originalName}
               </p>
 
               <p>
@@ -353,7 +504,9 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
                 type="text"
                 readOnly
                 value={shareLink}
-                onFocus={(event) => event.target.select()}
+                onFocus={(event) =>
+                  event.target.select()
+                }
               />
 
               <button
@@ -361,7 +514,9 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
                 className="copy-button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(shareLink)
+                    await navigator.clipboard.writeText(
+                      shareLink,
+                    )
                   } catch {
                     setError(
                       'Copie impossible. Sélectionnez le lien pour le copier.',
@@ -377,6 +532,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
 
         {/* =================================================
             US05 — HISTORIQUE DES FICHIERS
+            US06 — SUPPRESSION
            ================================================= */}
 
         <section className="dashboard-card">
@@ -387,18 +543,50 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
             y compris les fichiers expirés.
           </p>
 
+          {/* Bouton d'actualisation */}
           <button
             type="button"
             className="copy-button"
-            onClick={() => {
-              void loadHistory()
-            }}
-            disabled={isLoadingHistory}
+            onClick={handleRefreshHistory}
+            disabled={
+              isLoadingHistory ||
+              deletingFileId !== null
+            }
           >
             {isLoadingHistory
               ? 'Chargement...'
               : 'Actualiser'}
           </button>
+
+          {/* =================================================
+              US06 — MESSAGE DE SUPPRESSION RÉUSSIE
+             ================================================= */}
+
+          {deleteSuccess && (
+            <p
+              className="upload-success"
+              role="status"
+            >
+              {deleteSuccess}
+            </p>
+          )}
+
+          {/* =================================================
+              US06 — MESSAGE D'ERREUR
+             ================================================= */}
+
+          {deleteError && (
+            <p
+              className="upload-error"
+              role="alert"
+            >
+              {deleteError}
+            </p>
+          )}
+
+          {/* =================================================
+              US05 — CHARGEMENT DE L'HISTORIQUE
+             ================================================= */}
 
           {isLoadingHistory && (
             <p role="status">
@@ -407,11 +595,15 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
           )}
 
           {historyError && (
-            <p className="upload-error" role="alert">
+            <p
+              className="upload-error"
+              role="alert"
+            >
               {historyError}
             </p>
           )}
 
+          {/* Aucun fichier */}
           {!isLoadingHistory &&
             !historyError &&
             history.length === 0 && (
@@ -420,41 +612,62 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
               </p>
             )}
 
+          {/* =================================================
+              US05 — LISTE DES FICHIERS
+              US06 — BOUTON SUPPRIMER
+             ================================================= */}
+
           {!isLoadingHistory &&
             !historyError &&
             history.length > 0 && (
               <div className="file-history">
                 {history.map((historyFile) => {
-                  // Vérifier également l'expiration côté interface.
+                  // Vérifier l'expiration côté interface.
                   const isExpired =
                     historyFile.expired ||
-                    new Date(historyFile.expiresAt) <= new Date()
+                    new Date(historyFile.expiresAt) <=
+                      new Date()
 
+                  // Générer un lien uniquement
+                  // pour les fichiers non expirés.
                   const historyShareLink =
-                    !isExpired && historyFile.downloadToken
+                    !isExpired &&
+                    historyFile.downloadToken
                       ? `http://localhost:5173/download/${historyFile.downloadToken}`
                       : null
+
+                  // Vérifier si ce fichier est en suppression.
+                  const isDeleting =
+                    deletingFileId === historyFile.id
 
                   return (
                     <article
                       key={historyFile.id}
                       className="file-history-item"
                     >
-                      <h3>{historyFile.originalName}</h3>
+                      <h3>
+                        {historyFile.originalName}
+                      </h3>
 
                       <p>
                         <strong>Taille :</strong>{' '}
-                        {formatFileSize(historyFile.size)}
+                        {formatFileSize(
+                          historyFile.size,
+                        )}
                       </p>
 
                       <p>
                         <strong>Envoyé le :</strong>{' '}
-                        {formatDate(historyFile.createdAt)}
+                        {formatDate(
+                          historyFile.createdAt,
+                        )}
                       </p>
 
                       <p>
                         <strong>Expire le :</strong>{' '}
-                        {formatDate(historyFile.expiresAt)}
+                        {formatDate(
+                          historyFile.expiresAt,
+                        )}
                       </p>
 
                       <p>
@@ -471,6 +684,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
                           : '🟢 Disponible'}
                       </p>
 
+                      {/* Lien de partage */}
                       {historyShareLink && (
                         <p>
                           <a
@@ -482,6 +696,27 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
                           </a>
                         </p>
                       )}
+
+                      {/* =================================================
+                          US06 — BOUTON SUPPRIMER
+                         ================================================= */}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleDeleteFile(
+                            historyFile,
+                          )
+                        }}
+                        disabled={
+                          deletingFileId !== null
+                        }
+                        aria-label={`Supprimer le fichier ${historyFile.originalName}`}
+                      >
+                        {isDeleting
+                          ? 'Suppression en cours...'
+                          : '🗑️ Supprimer'}
+                      </button>
                     </article>
                   )
                 })}
