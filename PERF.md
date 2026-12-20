@@ -32,7 +32,7 @@ Measurement date: December 20, 2026.
 Build environment:
 
 - React and TypeScript
-- Vite 8.3.3
+- Vite 8.4.4
 - Local development environment
 - Production build configuration
 
@@ -42,15 +42,15 @@ The build completed successfully without compilation errors.
 
 | Asset | Original size | Gzip size |
 |---|---:|---:|
-| HTML | 0.45 kB | 0.28 kB |
+| HTML | 0.45 kB | 0.29 kB |
 | CSS | 7.62 kB | 1.95 kB |
-| JavaScript | 273.86 kB | 86.31 kB |
-| Total | 281.93 kB | 88.54 kB |
+| JavaScript | 271.22 kB | 85.42 kB |
+| Total | 279.29 kB | 87.66 kB |
 
 Additional build information:
 
 - Transformed modules: 30
-- Vite build duration: 206 ms
+- Vite build duration: 137 ms
 - Build status: successful
 
 The Vite build duration represents the bundling process and does not represent browser loading time or the complete TypeScript compilation duration.
@@ -61,10 +61,10 @@ The following performance budget establishes measurable limits for future develo
 
 | Metric | Budget | Measured result | Status |
 |---|---:|---:|---|
-| JavaScript gzip size | ≤ 150 kB | 86.31 kB | Passed |
+| JavaScript gzip size | ≤ 150 kB | 85.42 kB | Passed |
 | CSS gzip size | ≤ 30 kB | 1.95 kB | Passed |
-| HTML gzip size | ≤ 5 kB | 0.28 kB | Passed |
-| Total gzip asset size | ≤ 185 kB | 88.54 kB | Passed |
+| HTML gzip size | ≤ 5 kB | 0.29 kB | Passed |
+| Total gzip asset size | ≤ 185 kB | 87.66 kB | Passed |
 | Lighthouse Performance | ≥ 90/100 | Not measured | Pending |
 | Lighthouse Accessibility | ≥ 90/100 | Not measured | Pending |
 | Largest Contentful Paint | ≤ 2.5 s | Not measured | Pending |
@@ -190,7 +190,7 @@ Recommended monitoring activities include:
 
 The DataShare frontend successfully builds for production.
 
-The total estimated gzip size of the generated frontend assets is 88.54 kB, which is below the defined budget of 185 kB.
+The total estimated gzip size of the generated frontend assets is 87.66 kB, which is below the defined budget of 185 kB.
 
 JavaScript, CSS, and HTML asset sizes individually comply with their respective performance budgets.
 

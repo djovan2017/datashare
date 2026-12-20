@@ -269,11 +269,29 @@ Les mécanismes de sécurité comprennent :
 - Protection facultative des fichiers par mot de passe.
 - Gestion des erreurs HTTP.
 
-Les derniers audits npm réalisés sur le frontend et le backend ont signalé zéro vulnérabilité connue.
+Les audits de sécurité réalisés le 20 décembre 2026 ont initialement identifié 16 signalements de vulnérabilités dans les dépendances du frontend et du backend.
 
-Ce résultat ne constitue pas une garantie d'absence de vulnérabilités.
+Après correction avec `npm audit fix`, les résultats sont les suivants :
 
-Les mesures de sécurité et leurs limites sont détaillées dans [SECURITY.md](SECURITY.md).
+| Gravité | Avant correction | Après correction |
+|---|---:|---:|
+| Critique | 3 | 0 |
+| Élevée | 8 | 3 |
+| Modérée | 5 | 0 |
+| Faible | 0 | 2 |
+| **Total** | **16** | **5** |
+
+- **Frontend :** aucune vulnérabilité signalée.
+- **Backend :** cinq signalements résiduels.
+- **Réduction des signalements :** 68,75 %.
+- **Vulnérabilités critiques signalées par npm audit :** aucune après correction.
+
+La version Prisma 7.10.1 a été conservée afin d'éviter une régression liée à un changement majeur de version.
+
+Les vulnérabilités résiduelles, les décisions de remédiation et les recommandations sont détaillées dans [SECURITY.md](SECURITY.md).
+
+Ces résultats ne constituent pas une garantie d'absence de vulnérabilités. Une analyse complémentaire est nécessaire avant une mise en production.
+
 
 ## 11. Performances
 
@@ -288,12 +306,12 @@ Dernière mesure réalisée le 20 décembre 2026 :
 
 | Ressource | Taille brute | Taille gzip |
 |---|---:|---:|
-| HTML | 0,45 kB | 0,28 kB |
+| HTML | 0,45 kB | 0,29 kB |
 | CSS | 7,62 kB | 1,95 kB |
-| JavaScript | 273,86 kB | 86,31 kB |
-| Total | 281,93 kB | 88,54 kB |
+| JavaScript | 271,22 kB | 85,42 kB |
+| Total | 279,29 kB | 87,66 kB |
 
-Le build Vite a été réalisé en 206 ms.
+Le build Vite a été réalisé en 137 ms.
 
 Le budget de performance total des ressources compressées est fixé à 185 kB.
 
