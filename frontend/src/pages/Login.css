@@ -1,97 +1,189 @@
-/* Conteneur principal */
+/* ==========================================
+   DATASHARE — LOGIN PAGE
+   Design inspired by the Figma mockup
+   ========================================== */
+
+/* Main page with peach-to-coral gradient */
 .login-page {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  padding: 20px;
-  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(
+    --gradient-main,
+    linear-gradient(180deg, #ffb18f 0%, #df656b 100%)
+  );
 }
 
-/* Carte de connexion */
+/* White login card */
 .login-card {
   width: 100%;
-  max-width: 420px;
-  padding: 40px;
-  background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  box-sizing: border-box;
+  max-width: 440px;
+  padding: 42px 38px;
+  background-color: var(--color-card, #ffffff);
+  border-radius: 22px;
+  box-shadow: 0 16px 45px rgba(69, 28, 30, 0.15);
 }
 
-/* Titre */
+/* Main title */
 .login-card h1 {
-  font-size: 28px;
+  margin: 0 0 14px;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.2;
   text-align: center;
-  color: #1f2937;
-  margin-bottom: 30px;
+  color: var(--color-text, #211a1a);
 }
 
-/* Organisation du formulaire */
+/* Introductory text */
+.login-card > p {
+  margin: 0 0 28px;
+  color: var(--color-text-secondary, #6b5b58);
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Login form */
 .login-form {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-/* Groupe label + champ */
-.form-group {
+/* Label and input container */
+.login-form .form-group {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* Labels */
-.form-group label {
+/* Field labels */
+.login-form .form-group label {
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-text, #211a1a);
   text-align: left;
 }
 
-/* Champs de saisie */
-.form-group input {
+/* Input fields */
+.login-form .form-group input {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 16px;
-  box-sizing: border-box;
+  min-height: 48px;
+  padding: 12px 15px;
+  border: 1px solid var(--color-border, #f1d8ce);
+  border-radius: 10px;
   background-color: #ffffff;
-  color: #1f2937;
+  color: var(--color-text, #211a1a);
+  font-size: 16px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-/* Champ sélectionné */
-.form-group input:focus {
-  outline: 2px solid #2563eb;
-  outline-offset: 1px;
+/* Input placeholders */
+.login-form .form-group input::placeholder {
+  color: #9b8984;
 }
 
-/* Bouton de connexion */
+/* Input focus */
+.login-form .form-group input:focus {
+  border-color: var(--color-accent, #e87940);
+  outline: 2px solid var(--color-accent, #e87940);
+  outline-offset: 2px;
+}
+
+/* Login button */
 .login-button {
   width: 100%;
-  padding: 12px;
-  background-color: #2563eb;
-  color: white;
+  min-height: 50px;
+  margin-top: 6px;
+  padding: 12px 18px;
+  background-color: var(--color-accent, #e87940);
+  color: #ffffff;
   border: none;
-  border-radius: 6px;
+  border-radius: 12px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-/* Effet au survol */
-.login-button:hover {
-  background-color: #1d4ed8;
+/* Button hover */
+.login-button:hover:not(:disabled) {
+  background-color: #ce6230;
+  box-shadow: 0 6px 16px rgba(232, 121, 64, 0.25);
+  transform: translateY(-1px);
 }
 
-/* Adaptation aux petits écrans */
+/* Button keyboard focus */
+.login-button:focus-visible {
+  outline: 3px solid var(--color-upload, #180c25);
+  outline-offset: 3px;
+}
+
+/* Button loading state */
+.login-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Registration link */
+.login-card > p:last-child {
+  margin-top: 24px;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+/* Registration link color */
+.login-card a {
+  color: var(--color-accent, #e87940);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Registration link hover */
+.login-card a:hover {
+  text-decoration: underline;
+}
+
+/* Responsive layout for mobile */
 @media (max-width: 480px) {
+  .login-page {
+    padding: 16px;
+  }
+
   .login-card {
-    padding: 24px;
+    padding: 30px 22px;
+    border-radius: 18px;
   }
 
   .login-card h1 {
-    font-size: 24px;
+    font-size: 25px;
+  }
+
+  .login-card > p {
+    font-size: 14px;
+  }
+
+  .login-form {
+    gap: 18px;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .login-button,
+  .login-form .form-group input {
+    transition: none;
+  }
+
+  .login-button:hover:not(:disabled) {
+    transform: none;
   }
 }

@@ -1,43 +1,90 @@
-/* Styles globaux de DataShare */
+/* ==========================================
+   DATASHARE — GLOBAL STYLES
+   Color palette inspired by the Figma mockup
+   ========================================== */
 
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Main colors */
+  --color-peach: #ffb18f;
+  --color-coral: #df656b;
+
+  /* Backgrounds */
+  --color-background: #fff8f5;
+  --color-card: #ffffff;
+
+  /* Text */
+  --color-text: #211a1a;
+  --color-text-secondary: #6b5b58;
+
+  /* Buttons and links */
+  --color-accent: #e87940;
+  --color-button: #fff0e7;
+  --color-button-hover: #ffe0cc;
+
+  /* Upload icon */
+  --color-upload: #180c25;
+
+  /* Borders */
+  --color-border: #f1d8ce;
+
+  /* Main Figma gradient */
+  --gradient-main: linear-gradient(
+    180deg,
+    var(--color-peach) 0%,
+    var(--color-coral) 100%
+  );
+
+  /* Typography */
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 
-  color: #1f2937;
-  background-color: #f3f4f6;
+  color: var(--color-text);
+  background-color: var(--color-background);
   color-scheme: light;
 }
 
-/* Réinitialisation des dimensions */
+/* Global reset */
 * {
   box-sizing: border-box;
 }
 
+/* Page */
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
 }
 
-/* Conteneur principal React */
+/* React root container */
 #root {
   width: 100%;
   min-height: 100vh;
 }
 
-/* Titres */
+/* Headings */
 h1,
 h2,
 h3 {
   margin-top: 0;
 }
 
-/* Police des formulaires */
+/* Form controls */
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
+}
+
+/* Links */
+a {
+  color: var(--color-accent);
+}
+
+/* Accessible keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }

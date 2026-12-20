@@ -1,9 +1,13 @@
 import {
+  BadRequestException,
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+
 import { Test, type TestingModule } from '@nestjs/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as argon2 from 'argon2';
 
 import { FilesService } from './files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,7 +15,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 describe('FilesService', () => {
   let service: FilesService;
 
-  // Mock Prisma : aucune connexion à PostgreSQL.
+  // =====================================================
+  // SERVICE PRISMA SIMULÉ
+  // =====================================================
+  // Aucune connexion réelle à PostgreSQL.
+
   const mockPrismaService = {
     file: {
       create: vi.fn(),
@@ -66,7 +74,8 @@ describe('FilesService', () => {
       storageDeletedAt: new Date(),
     });
 
-    // Simuler la suppression physique pour protéger les vrais fichiers.
+    // Simuler la suppression physique.
+    // Aucun véritable fichier n'est supprimé.
     const removeStoredFileSpy = vi
       .spyOn(service, 'removeStoredFile')
       .mockResolvedValue(undefined);
@@ -104,7 +113,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 3 — AUCUN FICHIER EXPIRÉ À NETTOYER
+  // TEST 3 — AUCUN FICHIER EXPIRÉ
   // =====================================================
 
   it('should not delete files when none are expired', async () => {
@@ -122,7 +131,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 4 — ÉCHEC DE LA SUPPRESSION PHYSIQUE
+  // TEST 4 — ÉCHEC DE SUPPRESSION PHYSIQUE
   // =====================================================
 
   it('should not mark a file as cleaned when physical deletion fails', async () => {
@@ -152,7 +161,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 5 — HISTORIQUE VIDE
+  // TEST 5 — HISTORIQUE VIDE (US05)
   // =====================================================
 
   it('should return an empty history when user has no files', async () => {
@@ -183,7 +192,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 6 — FICHIER ACTIF
+  // TEST 6 — FICHIER ACTIF (US05)
   // =====================================================
 
   it('should return active files with download links', async () => {
@@ -219,7 +228,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 7 — FICHIER EXPIRÉ
+  // TEST 7 — FICHIER EXPIRÉ (US05)
   // =====================================================
 
   it('should keep expired files in history without download links', async () => {
@@ -254,7 +263,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 8 — CONFIDENTIALITÉ DES DONNÉES
+  // TEST 8 — CONFIDENTIALITÉ DES DONNÉES (US05)
   // =====================================================
 
   it('should not expose password hashes or storage names', async () => {
@@ -290,7 +299,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // TEST 9 — ISOLATION ENTRE UTILISATEURS
+  // TEST 9 — ISOLATION ENTRE UTILISATEURS (US05)
   // =====================================================
 
   it('should query files using the authenticated user ID', async () => {
@@ -308,7 +317,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 10 : SUPPRESSION AUTORISÉE
+  // TEST 10 — SUPPRESSION AUTORISÉE (US06)
   // =====================================================
 
   it('should delete an owned file from storage and database', async () => {
@@ -356,11 +365,10 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 11 : FICHIER D'UN AUTRE UTILISATEUR
+  // TEST 11 — FICHIER D'UN AUTRE UTILISATEUR (US06)
   // =====================================================
 
   it('should refuse to delete a file owned by another user', async () => {
-    // La recherche par id + userId ne retourne rien.
     mockPrismaService.file.findFirst.mockResolvedValue(null);
 
     const removeStoredFileSpy = vi
@@ -388,7 +396,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 12 : FICHIER INEXISTANT
+  // TEST 12 — FICHIER INEXISTANT (US06)
   // =====================================================
 
   it('should return 404 when file does not exist', async () => {
@@ -402,7 +410,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 13 : FICHIER PHYSIQUE DÉJÀ NETTOYÉ
+  // TEST 13 — FICHIER PHYSIQUE DÉJÀ NETTOYÉ (US06)
   // =====================================================
 
   it('should delete metadata when storage was already cleaned', async () => {
@@ -437,7 +445,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 14 : ÉCHEC DE SUPPRESSION PHYSIQUE
+  // TEST 14 — ÉCHEC DE SUPPRESSION PHYSIQUE (US06)
   // =====================================================
 
   it('should keep metadata when physical deletion fails', async () => {
@@ -461,7 +469,7 @@ describe('FilesService', () => {
   });
 
   // =====================================================
-  // US06 — TEST 15 : ÉCHEC DE SUPPRESSION EN BASE
+  // TEST 15 — ÉCHEC DE SUPPRESSION EN BASE (US06)
   // =====================================================
 
   it('should report an error when database deletion fails', async () => {
@@ -482,5 +490,280 @@ describe('FilesService', () => {
     await expect(
       service.deleteMyFile('file-db-error', 'user-A'),
     ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  // =====================================================
+  // TEST 16 — US02 : TOKEN VALIDE
+  // =====================================================
+
+  it('should return a file when the download token is valid', async () => {
+    const file = {
+      id: 'file-123',
+      originalName: 'rapport.pdf',
+      downloadToken: 'valid-token',
+      expiresAt: new Date('2099-01-01T12:00:00.000Z'),
+      passwordHash: null,
+    };
+
+    mockPrismaService.file.findUnique.mockResolvedValue(file);
+
+    const result = await service.findByToken('valid-token');
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'valid-token',
+      },
+    });
+
+    expect(result).toEqual(file);
+  });
+
+  // =====================================================
+  // TEST 17 — US02 : TOKEN INEXISTANT
+  // =====================================================
+
+  it('should reject an unknown download token', async () => {
+    mockPrismaService.file.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.findByToken('unknown-token'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'unknown-token',
+      },
+    });
+  });
+
+  // =====================================================
+  // TEST 18 — US02 : FICHIER EXPIRÉ
+  // =====================================================
+
+  it('should reject an expired file', async () => {
+    const expiredFile = {
+      id: 'expired-file',
+      originalName: 'ancien-rapport.pdf',
+      downloadToken: 'expired-token',
+      expiresAt: new Date('2020-01-01T12:00:00.000Z'),
+      passwordHash: null,
+    };
+
+    mockPrismaService.file.findUnique.mockResolvedValue(expiredFile);
+
+    await expect(
+      service.findByToken('expired-token'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'expired-token',
+      },
+    });
+  });
+
+  // =====================================================
+  // TEST 19 — US02 : FICHIER SANS MOT DE PASSE
+  // =====================================================
+
+  it('should reject password verification for an unprotected file', async () => {
+    const file = {
+      id: 'public-file',
+      downloadToken: 'public-token',
+      expiresAt: new Date('2099-01-01T12:00:00.000Z'),
+      passwordHash: null,
+    };
+
+    mockPrismaService.file.findUnique.mockResolvedValue(file);
+
+    await expect(
+      service.verifyFilePassword('public-token', 'secret123'),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'public-token',
+      },
+    });
+  });
+
+  // =====================================================
+  // TEST 20 — US02 : MOT DE PASSE INCORRECT
+  // =====================================================
+
+  it('should reject an incorrect file password', async () => {
+    const passwordHash = await argon2.hash('correct-password', {
+      type: argon2.argon2id,
+    });
+
+    const file = {
+      id: 'protected-file',
+      downloadToken: 'protected-token',
+      expiresAt: new Date('2099-01-01T12:00:00.000Z'),
+      passwordHash,
+    };
+
+    mockPrismaService.file.findUnique.mockResolvedValue(file);
+
+    await expect(
+      service.verifyFilePassword(
+        'protected-token',
+        'wrong-password',
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  // =====================================================
+  // TEST 21 — US02 : MOT DE PASSE CORRECT
+  // =====================================================
+
+  it('should return the file when the password is correct', async () => {
+    const passwordHash = await argon2.hash('correct-password', {
+      type: argon2.argon2id,
+    });
+
+    const file = {
+      id: 'protected-file',
+      originalName: 'confidentiel.pdf',
+      downloadToken: 'protected-token',
+      expiresAt: new Date('2099-01-01T12:00:00.000Z'),
+      passwordHash,
+    };
+
+    mockPrismaService.file.findUnique.mockResolvedValue(file);
+
+    const result = await service.verifyFilePassword(
+      'protected-token',
+      'correct-password',
+    );
+
+    expect(result).toEqual(file);
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'protected-token',
+      },
+    });
+  });
+
+  // =====================================================
+  // TEST 22 — US02 : TOKEN INEXISTANT
+  // =====================================================
+
+  it('should reject password verification for an unknown token', async () => {
+    mockPrismaService.file.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.verifyFilePassword(
+        'unknown-token',
+        'secret123',
+      ),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockPrismaService.file.findUnique).toHaveBeenCalledWith({
+      where: {
+        downloadToken: 'unknown-token',
+      },
+    });
+  });
+
+  // =====================================================
+  // TEST 23 — US01 : AUCUN FICHIER
+  // =====================================================
+
+  it('should reject an upload without a file', async () => {
+    await expect(
+      service.upload(
+        undefined as unknown as Express.Multer.File,
+        'user-A',
+        7,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrismaService.file.create).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // TEST 24 — US01 : EXPIRATION INFÉRIEURE À 1 JOUR
+  // =====================================================
+
+  it('should reject an upload with expiration below 1 day', async () => {
+    const file = {
+      originalname: 'test.pdf',
+      filename: 'fake-storage-file',
+      mimetype: 'application/pdf',
+      size: 1024,
+    } as Express.Multer.File;
+
+    // Empêcher toute suppression physique réelle.
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    await expect(
+      service.upload(file, 'user-A', 0),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(removeStoredFileSpy).toHaveBeenCalledWith(
+      'fake-storage-file',
+    );
+
+    expect(mockPrismaService.file.create).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // TEST 25 — US01 : EXPIRATION SUPÉRIEURE À 7 JOURS
+  // =====================================================
+
+  it('should reject an upload with expiration above 7 days', async () => {
+    const file = {
+      originalname: 'test.pdf',
+      filename: 'fake-storage-file',
+      mimetype: 'application/pdf',
+      size: 1024,
+    } as Express.Multer.File;
+
+    // Empêcher toute suppression physique réelle.
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    await expect(
+      service.upload(file, 'user-A', 8),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(removeStoredFileSpy).toHaveBeenCalledWith(
+      'fake-storage-file',
+    );
+
+    expect(mockPrismaService.file.create).not.toHaveBeenCalled();
+  });
+
+  // =====================================================
+  // TEST 26 — US01 : MOT DE PASSE TROP COURT
+  // =====================================================
+
+  it('should reject an upload with a password shorter than 6 characters', async () => {
+    const file = {
+      originalname: 'test.pdf',
+      filename: 'fake-storage-file',
+      mimetype: 'application/pdf',
+      size: 1024,
+    } as Express.Multer.File;
+
+    // Empêcher toute suppression physique réelle.
+    const removeStoredFileSpy = vi
+      .spyOn(service, 'removeStoredFile')
+      .mockResolvedValue(undefined);
+
+    await expect(
+      service.upload(file, 'user-A', 7, '123'),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(removeStoredFileSpy).toHaveBeenCalledWith(
+      'fake-storage-file',
+    );
+
+    expect(mockPrismaService.file.create).not.toHaveBeenCalled();
   });
 });

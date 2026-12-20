@@ -1,55 +1,69 @@
-/* ========================================
-   TABLEAU DE BORD DATASHARE
-======================================== */
+/* ==========================================
+   DATASHARE — DASHBOARD
+   Design inspired by the Figma mockup
+   ========================================== */
+
+/* Main dashboard */
 
 .dashboard {
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1150px;
+  min-height: 100vh;
   margin: 0 auto;
   padding: 48px 24px;
+  color: var(--color-text, #211a1a);
 }
 
-/* En-tête */
+/* ==========================================
+   HEADER
+   ========================================== */
 
 .dashboard-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
 
 .dashboard-header h1 {
   margin: 0 0 12px;
   font-size: 32px;
-  color: #111827;
+  font-weight: 750;
+  color: var(--color-text, #211a1a);
 }
 
 .dashboard-header p {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-secondary, #6b5b58);
+  line-height: 1.6;
 }
 
-/* Bouton de déconnexion */
+/* Logout button */
 
 .dashboard-logout-button {
   padding: 12px 20px;
-  border: none;
-  border-radius: 8px;
-  background-color: #2563eb;
-  color: white;
+  border: 1px solid var(--color-border, #f1d8ce);
+  border-radius: 10px;
+  background-color: var(--color-button, #fff0e7);
+  color: var(--color-text, #211a1a);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .dashboard-logout-button:hover {
-  background-color: #1d4ed8;
+  background-color: var(--color-button-hover, #ffe0cc);
+  transform: translateY(-1px);
 }
 
-/* ========================================
-   CARTES DU TABLEAU DE BORD
-======================================== */
+/* ==========================================
+   DASHBOARD CARDS
+   ========================================== */
 
 .dashboard-content {
   display: grid;
@@ -60,99 +74,132 @@
 
 .dashboard-card {
   min-width: 0;
-  padding: 28px;
-  background-color: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  padding: 30px;
+  background-color: var(--color-card, #ffffff);
+  border: 1px solid var(--color-border, #f1d8ce);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(69, 28, 30, 0.07);
 }
 
 .dashboard-card h2 {
   margin: 0 0 16px;
-  font-size: 22px;
-  color: #111827;
+  font-size: 23px;
+  font-weight: 750;
+  color: var(--color-text, #211a1a);
 }
 
 .dashboard-card p {
   line-height: 1.6;
-  color: #6b7280;
+  color: var(--color-text-secondary, #6b5b58);
 }
 
-/* ========================================
-   FORMULAIRE D'UPLOAD
-======================================== */
+/* ==========================================
+   UPLOAD FORM
+   ========================================== */
 
 .upload-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   margin-top: 24px;
 }
 
 .upload-form label {
+  font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-text, #211a1a);
 }
 
 .upload-form input,
 .upload-form select,
 .upload-success input {
   width: 100%;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border, #f1d8ce);
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: var(--color-text, #211a1a);
   font: inherit;
-  background-color: white;
-  color: #111827;
 }
 
 .upload-form input:focus,
 .upload-form select:focus,
 .upload-success input:focus {
-  outline: 2px solid #93c5fd;
-  outline-offset: 1px;
+  border-color: var(--color-accent, #e87940);
+  outline: 2px solid var(--color-accent, #e87940);
+  outline-offset: 2px;
 }
 
-/* ========================================
-   BOUTONS
-======================================== */
+.upload-form input[type="file"] {
+  height: auto;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
 
-.upload-button,
-.copy-button {
-  padding: 12px 18px;
+.upload-form input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 9px 12px;
   border: none;
   border-radius: 8px;
-  background-color: #2563eb;
-  color: white;
+  background-color: var(--color-button, #fff0e7);
+  color: var(--color-text, #211a1a);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.upload-button:hover,
-.copy-button:hover {
-  background-color: #1d4ed8;
+/* ==========================================
+   BUTTONS
+   ========================================== */
+
+.upload-button,
+.copy-button {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--color-accent, #e87940);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
 }
 
-.upload-button:disabled {
+.upload-button:hover:not(:disabled),
+.copy-button:hover:not(:disabled) {
+  background-color: #ce6230;
+  transform: translateY(-1px);
+}
+
+.upload-button:disabled,
+.copy-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* ========================================
-   MESSAGES D'ERREUR ET DE SUCCÈS
-======================================== */
+.dashboard button:focus-visible {
+  outline: 3px solid var(--color-upload, #180c25);
+  outline-offset: 3px;
+}
+
+/* ==========================================
+   ERROR AND SUCCESS MESSAGES
+   ========================================== */
 
 .upload-error {
   margin-top: 16px;
   color: #b91c1c;
+  overflow-wrap: anywhere;
 }
 
 .upload-success {
   margin-top: 24px;
-  padding: 16px;
+  padding: 18px;
   border: 1px solid #bbf7d0;
-  border-radius: 8px;
+  border-radius: 12px;
   background-color: #f0fdf4;
   overflow-wrap: anywhere;
 }
@@ -176,13 +223,42 @@
   margin-top: 12px;
 }
 
-/* ========================================
+/* ==========================================
+   FILE HISTORY
+   ========================================== */
+
+.file-history {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.file-history-item {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border, #f1d8ce);
+  border-radius: 12px;
+  background-color: var(--color-background, #fff8f5);
+  overflow-wrap: anywhere;
+}
+
+.file-history-item p {
+  margin: 8px 0;
+}
+
+.file-history-item button {
+  max-width: 100%;
+  cursor: pointer;
+}
+
+/* ==========================================
    RESPONSIVE DESIGN
-======================================== */
+   ========================================== */
 
 @media (max-width: 768px) {
   .dashboard {
-    padding: 24px 16px;
+    padding: 28px 16px;
   }
 
   .dashboard-header {
@@ -192,7 +268,7 @@
   }
 
   .dashboard-header h1 {
-    font-size: 26px;
+    font-size: 27px;
   }
 
   .dashboard-content {
@@ -200,6 +276,73 @@
   }
 
   .dashboard-card {
-    padding: 20px;
+    padding: 22px;
   }
+}
+
+@media (max-width: 480px) {
+  .dashboard-card {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .dashboard-card h2 {
+    font-size: 21px;
+  }
+
+  .dashboard-logout-button {
+    width: 100%;
+  }
+
+  .upload-button,
+  .copy-button {
+    width: 100%;
+  }
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard button {
+    transition: none;
+  }
+
+  .dashboard button:hover {
+    transform: none;
+  }
+}
+
+/* =====================================================
+   US06 — BOUTON SUPPRIMER
+   ===================================================== */
+
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 18px;
+  background-color: #ffe4e4;
+  color: #a52a35;
+  border: 1px solid #efb8b8;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.delete-button:hover:not(:disabled) {
+  background-color: #ffcaca;
+}
+
+.delete-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.delete-button:focus-visible {
+  outline: 2px solid #a52a35;
+  outline-offset: 3px;
 }

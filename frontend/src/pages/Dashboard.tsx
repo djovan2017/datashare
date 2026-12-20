@@ -703,6 +703,7 @@ function Dashboard({ accessToken, onLogout }: DashboardProps) {
 
                       <button
                         type="button"
+                        className="delete-button"
                         onClick={() => {
                           void handleDeleteFile(
                             historyFile,
